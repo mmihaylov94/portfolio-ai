@@ -1,0 +1,94 @@
+{
+  "schema_version": 3,
+  "project": {
+    "id": "portfolio-ai",
+    "name": "Portfolio AI"
+  },
+  "repository": {
+    "host": "github",
+    "slug": "mmihaylov94/portfolio-ai",
+    "default_branch": "main",
+    "remote": "origin"
+  },
+  "tasks": {
+    "root": "docs/tasks",
+    "scratch_dir": ".kordrun"
+  },
+  "commands": {
+    "python-tests": {
+      "platforms": {
+        "linux": {
+          "argv": [
+            "uv",
+            "run",
+            "--no-sync",
+            "pytest"
+          ]
+        },
+        "windows": {
+          "argv": [
+            "uv",
+            "run",
+            "--no-sync",
+            "pytest"
+          ]
+        }
+      }
+    },
+    "lint": {
+      "platforms": {
+        "linux": {
+          "argv": [
+            "uv",
+            "run",
+            "--no-sync",
+            "ruff",
+            "check",
+            "."
+          ]
+        },
+        "windows": {
+          "argv": [
+            "uv",
+            "run",
+            "--no-sync",
+            "ruff",
+            "check",
+            "."
+          ]
+        }
+      }
+    }
+  },
+  "verification": {
+    "rules": [
+      {
+        "id": "python",
+        "applies_when": "Python source, API or test changes",
+        "commands": [
+          "lint",
+          "python-tests"
+        ]
+      },
+      {
+        "id": "prose",
+        "applies_when": "Prose-only changes",
+        "commands": []
+      }
+    ]
+  },
+  "docs": [
+    {
+      "path": "CLAUDE.md",
+      "when": "always"
+    },
+    {
+      "path": "README.md",
+      "when": "always"
+    }
+  ],
+  "audit": {
+    "storage": "central",
+    "summary": false
+  }
+}
