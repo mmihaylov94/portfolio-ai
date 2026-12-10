@@ -33,3 +33,5 @@ htmlcov/
 .idea/
 Thumbs.db
 desktop.ini
+
+.kordrun/
