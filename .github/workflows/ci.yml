@@ -1,19 +1,17 @@
-# The same commands you run locally, somewhere you cannot skip them.
-#
-# Three jobs. The cheap checks fail first, the ones needing a database run
-# alongside them, and the image is only built once both have passed -- so a red
-# build never produces a tag anyone could deploy.
+# Pull requests run quality, database and image smoke checks before merging.
 
 name: CI
 
 on:
-  push:
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
 
-# Cancel a run when a newer commit arrives on the same branch. Without this a
-# quick succession of pushes queues up runs of code nobody is waiting on any more.
+permissions:
+  contents: read
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: portfolio-ai-ci-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
@@ -43,10 +41,9 @@ jobs:
     steps:
       # Third-party actions are pinned to a commit SHA rather than a tag. A tag is
       # a label the owner of that repository can move at any time, onto anything.
-      # These actions run in the same job as a token that can push to our package
-      # registry, so "whatever v7 points at today" is not a thing to accept on
-      # trust. The version in the comment is for humans; the SHA is what runs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
@@ -122,6 +119,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
@@ -140,19 +139,15 @@ jobs:
         run: uv run --no-sync pytest -m integration
 
   image:
-    name: Build image
+    name: Smoke-test image
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     needs: [quality, database]
 
-    permissions:
-      contents: read
-      # Needed to push to GHCR. Granted at the job rather than the workflow, so
-      # the two jobs above run without it.
-      packages: write
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Creates a builder using the `docker-container` driver.
       #
@@ -167,32 +162,7 @@ jobs:
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      # Only on main. Pull requests still build, a few lines below -- a broken
-      # Dockerfile should fail in review, not after merge -- but nothing from a
-      # pull request gets pushed anywhere.
-      - name: Log in to GHCR
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          # Issued by GitHub for this run and expires with it. No stored secret.
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Tags
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ghcr.io/${{ github.repository }}
-          # Two tags on main: latest, which the server pulls, and the commit sha,
-          # which is what makes a rollback possible. With only latest, going back
-          # means rebuilding from an older commit and hoping the result matches.
-          tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,prefix=sha-
-
-      # Built into the local Docker daemon first so the next step can run it. The
-      # push below then builds again from the same cache, which costs seconds.
+      # Load the image locally so the smoke checks can start it.
       - name: Build for testing
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -245,17 +215,22 @@ jobs:
           docker logs api-check
           exit 1
 
-      - name: Build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # Layer cache stored with the Actions cache, so a build that only
-          # changed Python files reuses the dependency layer instead of
-          # reinstalling everything. Runners are fresh machines with no local
-          # Docker cache, so without this every build starts from nothing.
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+  required:
+    name: Portfolio AI checks
+    if: always()
+    needs: [quality, database, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    env:
+      QUALITY_RESULT: ${{ needs.quality.result }}
+      DATABASE_RESULT: ${{ needs.database.result }}
+      IMAGE_RESULT: ${{ needs.image.result }}
+    steps:
+      - name: Require each validation job to pass
+        run: |
+          for result in "$QUALITY_RESULT" "$DATABASE_RESULT" "$IMAGE_RESULT"; do
+            if [ "$result" != success ]; then
+              echo "::error::A validation job ended with $result"
+              exit 1
+            fi
+          done

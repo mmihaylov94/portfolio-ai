@@ -90,5 +90,10 @@
   "audit": {
     "storage": "central",
     "summary": false
+  },
+  "ci": {
+    "required_checks": [
+      "Portfolio AI checks"
+    ]
   }
 }

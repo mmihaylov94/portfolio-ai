@@ -128,7 +128,7 @@ learn Python and Python-for-AI properly. That changes how to work here:
 | Tests | pytest, pytest-asyncio; integration tests use a throwaway `pytest_*` schema, never `portfolio_rag` |
 | Local dev | App on the dev machine via `uv run`; pgvector is a container on a LAN server, **port 5433** |
 | Mail | `smtplib` (stdlib) via Gmail SMTP — app password, not the account password |
-| CI/CD | GitHub Actions → GHCR; ruff, mypy and pytest gate the image build |
+| CI/CD | Pull requests to `main` require `Portfolio AI checks`; merges that change image inputs build and publish to GHCR |
 | Deploy | Docker Compose on an existing server: one image, `api` + `worker` services, `traefik_proxy` network |
 | Repo | **Public on GitHub** — see the hygiene rules below |
 
