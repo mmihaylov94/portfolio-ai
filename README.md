@@ -136,8 +136,9 @@ docker build -f docker/Dockerfile -t portfolio-ai .   # context is the repositor
 docker compose -f docker/compose.yaml up --build      # run it locally against your own .env
 ```
 
-CI runs the same lint, type and test commands on every push and pull request, builds the image
-either way, and pushes `ghcr.io/mmihaylov94/portfolio-ai` only from `main`.
+Pull requests to `main` must pass `Portfolio AI checks`. CI runs lint, type checks, unit and
+integration tests, and smoke-tests a local image. After a merge that changes the image inputs,
+a separate workflow builds and publishes `ghcr.io/mmihaylov94/portfolio-ai`. Deployment is manual.
 `docker/docker-compose.yml` is the deploy template.
 
 ## Licence

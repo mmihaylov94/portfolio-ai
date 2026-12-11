@@ -1,0 +1,85 @@
+name: Publish image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "migrations/**"
+      - "alembic.ini"
+      - "docker/Dockerfile"
+      - "docker/Dockerfile.dockerignore"
+      - "docker/crontab"
+      - ".dockerignore"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "LICENSE"
+      - "README.md"
+      - ".github/workflows/publish-image.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: portfolio-ai-publish-main
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Publish image to GHCR
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Creates a builder using the `docker-container` driver.
+      #
+      # This step is not optional scaffolding. A runner's default builder uses the
+      # plain `docker` driver, which cannot export a build cache at all:
+      #
+      #     ERROR: failed to build: Cache export is not supported for the docker driver.
+      #
+      # It fails immediately, before the first Dockerfile instruction runs -- so the
+      # error says nothing about the Dockerfile and the Dockerfile is never reached.
+      # The `cache-from`/`cache-to` lines at the bottom of this job are what require it.
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # Issued by GitHub for this run and expires with it. No stored secret.
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # Two tags on main: latest, which the server pulls, and the commit sha,
+          # which is what makes a rollback possible. With only latest, going back
+          # means rebuilding from an older commit and hoping the result matches.
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+
+
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Layer cache stored with the Actions cache, so a build that only
+          # changed Python files reuses the dependency layer instead of
+          # reinstalling everything. Runners are fresh machines with no local
+          # Docker cache, so without this every build starts from nothing.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
