@@ -360,8 +360,9 @@ async def test_nothing_a_visitor_types_reaches_the_logs(
     # The short phone fragment can also occur in an ISO timestamp or a generated
     # request ID. Keep the payloads and plain text in this check.
     payloads = [raw for raw in logged.splitlines() if not raw.startswith("{")]
+    metadata = {"timestamp", "request_id"}
     payloads.extend(
-        json.dumps({key: value for key, value in line.items() if key not in {"timestamp", "request_id"}})
+        json.dumps({key: value for key, value in line.items() if key not in metadata})
         for line in lines
     )
     assert all("07700" not in payload for payload in payloads)
