@@ -105,12 +105,12 @@ learn Python and Python-for-AI properly. That changes how to work here:
   implementation that needs them.
 - When there is a genuine Python choice to make (sync vs async, dataclass vs Pydantic model,
   `TypedDict` vs class), say which and why in one or two sentences, then get on with it.
-- **Review before the owner does.** When a change is ready to hand over, run the `code-reviewer`
-  agent ([.claude/agents/code-reviewer.md](.claude/agents/code-reviewer.md)) on it first, fix or
-  answer every finding, and include its report in the handover. It starts without the session
-  that wrote the code, which is the point: it checks the repo's own rules, the docs against the
-  code and the tests' isolation, and proves what it can by running. **Never use Claude Code's
-  built-in `/code-review`** in this repository, in any form; the owner has ruled it out.
+- **Review before the owner does.** Use Kordrun's independent code review and resolve or explain
+  each finding before handover. Prioritize public-repo hygiene, visitor privacy, test isolation and
+  changed documentation and commands. Consult [review notes](docs/REVIEW_NOTES.md) for past
+  regressions relevant to the change. Explain Python-specific findings in plain language. Use
+  offline tests and read-only checks during review. Leave live API, email, ingestion and paid eval
+  runs to their own authorized tasks. Use Kordrun for review in this project.
 
 ## Stack
 
